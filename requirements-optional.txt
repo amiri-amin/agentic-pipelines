@@ -1,0 +1,9 @@
+# Optional real backends (heavy; NOT needed for the offline demo).
+# Install to enable LLM-driven planning / semantic embeddings / AutoGen / the API.
+langchain-openai>=0.2
+transformers>=4.44
+accelerate>=0.30
+sentence-transformers>=3.0
+pyautogen>=0.2
+fastapi>=0.110
+uvicorn>=0.29

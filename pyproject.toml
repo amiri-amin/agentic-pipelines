@@ -1,0 +1,32 @@
+[project]
+name = "agentic-pipelines"
+version = "0.1.0"
+description = "Orchestrated multi-agent workflows (planner/tool-caller/critic) with LangChain/AutoGen over FAISS/SQL/web/image tools."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+keywords = ["agents", "langchain", "autogen", "rag", "faiss", "multi-agent", "llm", "tool-use"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["data", "artifacts", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B", "C4"]
+ignore = ["E501", "B008", "C401", "C408"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agentic"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install core deps (offline pipeline: StubLLM + hashing embeddings)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-core.txt pillow
+          pip install ruff pytest
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Seed demo database
+        run: python scripts/seed_db.py --db-path data/demo.db
+
+      - name: Tests (offline, deterministic)
+        run: pytest -q
+
+      - name: Evaluation suite
+        env:
+          PYTHONPATH: src
+        run: python -m agentic.cli eval
+
+      - name: App import / build check
+        run: |
+          pip install "gradio==5.50.0"
+          python -c "import app; app.build_interface(); print('app builds OK')"

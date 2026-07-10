@@ -1,0 +1,27 @@
+# Self-contained deployment set — this is what Hugging Face Spaces installs.
+# Runs the full web app with all four tools on the offline StubLLM brain (no API key).
+# (CI uses the leaner requirements-core.txt; heavy real-LLM/embedding backends are
+#  optional — see requirements-optional.txt.)
+
+# --- Core agentic stack ---
+langchain>=0.3,<0.4
+langchain-core>=0.3,<0.4
+langchain-community>=0.3,<0.4
+faiss-cpu>=1.8
+sqlalchemy>=2.0
+pydantic>=2.7
+pyyaml>=6.0
+rich>=13.0
+
+# --- Web UI ---
+gradio==5.50.0
+
+# --- Tools ---
+duckduckgo-search>=6.0     # real web search (works online on the Space)
+pillow>=10.0               # image analysis
+
+# --- Data ingestion & visualization ---
+pypdf>=4.0                 # PDF text extraction (upload documents)
+pandas>=2.0                # CSV/Excel → SQLite tables
+openpyxl>=3.1             # Excel (.xlsx) reader
+plotly>=5.9               # dynamic execution-graph visualization
