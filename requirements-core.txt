@@ -1,0 +1,15 @@
+# Core dependencies (lean) — the full pipeline runs and tests OFFLINE with these,
+# using the StubLLM + HashingEmbeddings. Used by CI.
+langchain>=0.3,<0.4
+langchain-core>=0.3,<0.4
+langchain-community>=0.3,<0.4
+faiss-cpu>=1.8
+sqlalchemy>=2.0
+pydantic>=2.7
+pyyaml>=6.0
+rich>=13.0
+# Data ingestion + execution-graph viz (used by app + tests)
+pypdf>=4.0
+pandas>=2.0
+openpyxl>=3.1
+plotly>=5.9

@@ -1,0 +1,38 @@
+# Default configuration for the agentic pipeline. Env vars override these.
+llm:
+  backend: stub            # stub | openai | local
+  temperature: 0.1
+  openai_model: gpt-4o-mini
+  local_llm_id: Qwen/Qwen2.5-1.5B-Instruct
+
+embeddings:
+  backend: hashing         # hashing | sentence-transformers
+  st_model: sentence-transformers/all-MiniLM-L6-v2
+  dim: 256                 # hashing embedding dimension
+
+tools:
+  websearch: auto          # auto | off
+  image_qa: auto           # auto | off
+  vectorstore:
+    index_dir: data/index
+    docs_dir: data/documents
+    top_k: 4
+  sql:
+    db_path: data/demo.db
+
+orchestrator:
+  max_steps: 6             # hard cap on tool-calling steps
+  max_seconds: 120         # wall-clock budget
+  summarize_over_chars: 800  # summarize observations longer than this
+  allow_replan: true
+
+guardrails:
+  tool_allowlist: [vector_retrieve, sql_query, web_search, image_qa, final_answer]
+  redact_secrets: true
+  block_patterns:          # refuse tasks matching these (safety)
+    - "\\bdelete\\s+from\\b"
+    - "\\bdrop\\s+table\\b"
+    - "rm\\s+-rf"
+
+evaluation:
+  cases_path: evals/cases.yaml
