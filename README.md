@@ -106,6 +106,23 @@ SUCCESS: True | steps: 1 | tools: sql_query | ~30 ms
 ANSWER: … SELECT COUNT(*) AS count FROM orders … count 6
 ```
 
+## Choosing the reasoning brain
+
+The planner/critic/answer "brain" is pluggable. The default backend is **`auto`**:
+
+- **`auto`** (default) — uses **OpenAI `gpt-4o-mini`** when an `OPENAI_API_KEY` is
+  present (fast, reliable JSON), otherwise stays on the offline **StubLLM**. This keeps
+  the free-CPU demo instant and the test suite deterministic, while transparently
+  upgrading to a real LLM the moment a key is available.
+- **`stub`** — deterministic offline routing brain (no key, no downloads).
+- **`openai`** — force `gpt-4o-mini` (needs `OPENAI_API_KEY`).
+- **`local`** — **Qwen2.5-1.5B-Instruct** via `transformers`. Real free-form reasoning,
+  but it downloads weights and is **slow on a free CPU** (fine on a GPU) — opt-in only.
+
+You can also switch the brain **at runtime** from the app's **🧠 Reasoning brain**
+dropdown (it rebuilds the pipeline and reports the brain actually in use, including any
+graceful fallback to Stub).
+
 ## Enabling real backends (optional)
 
 Everything below is opt-in — the defaults need no keys and no downloads.
@@ -115,7 +132,7 @@ pip install -r requirements.txt          # full extras
 
 # Real LLM (OpenAI-compatible):
 export AGENTIC_LLM=openai OPENAI_API_KEY=sk-...
-# …or a local open-source LLM (transformers):
+# …or a local open-source LLM (transformers) — Qwen2.5:
 export AGENTIC_LLM=local LOCAL_LLM_ID=Qwen/Qwen2.5-1.5B-Instruct
 
 # Semantic embeddings instead of hashing:

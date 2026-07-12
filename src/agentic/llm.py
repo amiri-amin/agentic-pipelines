@@ -1,10 +1,16 @@
 """Pluggable LLM backends.
 
-- ``StubLLM`` (default): deterministic, offline "brain". It reads the structured
-  prompts the agents send (``TASK:`` / ``TOOLS:`` / ``OBSERVATIONS:`` blocks) and
-  emits valid JSON plans/critiques via transparent heuristics — so the whole
-  multi-agent pipeline runs and is testable with **no API key and no downloads**.
-- ``OpenAILLM`` / ``LocalLLM``: real reasoning, opt-in via config/env.
+- ``StubLLM``: deterministic, offline "brain". It reads the structured prompts the
+  agents send (``TASK:`` / ``TOOLS:`` / ``OBSERVATIONS:`` blocks) and emits valid JSON
+  plans/critiques via transparent heuristics — so the whole multi-agent pipeline runs
+  and is testable with **no API key and no downloads**.
+- ``OpenAILLM`` / ``LocalLLM``: real free-form reasoning, opt-in via config/env.
+
+The default backend is ``"auto"``: it upgrades to **OpenAI (gpt-4o-mini)** when an
+``OPENAI_API_KEY`` is present (fast, reliable JSON) and otherwise stays on the offline
+``StubLLM`` — so the free-CPU demo and the deterministic tests are never slowed by a
+large model. A local **Qwen2.5** model is opt-in via ``AGENTIC_LLM=local`` (it downloads
+weights and runs on CPU/GPU where you have the compute).
 
 All backends expose one method: ``complete(prompt, mode=...) -> str``. ``mode`` lets
 the stub branch (planner/critic/summarize/answer); real LLMs ignore it.
@@ -13,6 +19,7 @@ the stub branch (planner/critic/summarize/answer); real LLMs ignore it.
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Protocol
 
@@ -59,6 +66,8 @@ def _extract_block(prompt: str, label: str) -> str:
 
 class StubLLM:
     """Heuristic, deterministic LLM for offline runs and tests."""
+
+    name = "StubLLM (offline · deterministic routing)"
 
     def complete(self, prompt: str, *, mode: str = "chat") -> str:
         if mode == "planner":
@@ -168,10 +177,9 @@ class StubLLM:
 # ---------------------------------------------------------------------------
 class OpenAILLM:
     def __init__(self, model: str = "gpt-4o-mini", temperature: float = 0.1) -> None:
-        import os
-
         from langchain_openai import ChatOpenAI  # imported lazily
 
+        self.name = f"OpenAI · {model}"
         self._llm = ChatOpenAI(
             model=model, temperature=temperature, base_url=os.getenv("OPENAI_BASE_URL") or None
         )
@@ -187,6 +195,7 @@ class LocalLLM:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
+        self.name = f"Local · {model_id}"
         self._torch = torch
         self._tok = AutoTokenizer.from_pretrained(model_id)
         self._model = AutoModelForCausalLM.from_pretrained(
@@ -210,9 +219,22 @@ class LocalLLM:
         return self._tok.decode(gen, skip_special_tokens=True).strip()
 
 
+def resolve_backend(requested: str) -> str:
+    """Resolve the ``"auto"`` backend to a concrete one.
+
+    ``auto`` upgrades to OpenAI when a key is available (fast + reliable), otherwise
+    stays on the offline StubLLM. A local Qwen model is never auto-selected (it would
+    download weights and run slowly on CPU) — request it explicitly with ``local``.
+    """
+    if requested == "auto":
+        return "openai" if os.getenv("OPENAI_API_KEY") else "stub"
+    return requested
+
+
 def get_llm(config) -> LLM:
     """Build the configured LLM, falling back to the StubLLM on any error."""
-    backend = getattr(config.llm, "backend", "stub")
+    requested = getattr(config.llm, "backend", "auto")
+    backend = resolve_backend(requested)
     try:
         if backend == "openai":
             return OpenAILLM(config.llm.openai_model, config.llm.temperature)

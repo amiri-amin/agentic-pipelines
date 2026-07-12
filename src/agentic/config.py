@@ -12,7 +12,7 @@ import yaml
 
 @dataclass
 class LLMConfig:
-    backend: str = "stub"
+    backend: str = "auto"  # auto | stub | openai | local
     temperature: float = 0.1
     openai_model: str = "gpt-4o-mini"
     local_llm_id: str = "Qwen/Qwen2.5-1.5B-Instruct"
