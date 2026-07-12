@@ -51,7 +51,55 @@ def _ensure_db() -> None:
 
 _ensure_db()
 _CONFIG = load_config(CONFIG_PATH)
-_ORCH = Orchestrator(_CONFIG)
+
+# --- Reasoning brain (LLM backend) selection --------------------------------
+# The pipeline is brain-pluggable. "auto" upgrades to OpenAI when a key is present
+# and otherwise stays on the fast, offline StubLLM; a local Qwen model is opt-in.
+BRAIN_LABELS = {
+    "auto": "Auto — OpenAI if OPENAI_API_KEY is set, else offline Stub",
+    "stub": "Stub — offline, deterministic routing (fast · no key · no download)",
+    "openai": "OpenAI · gpt-4o-mini (needs OPENAI_API_KEY)",
+    "local": "Qwen2.5-1.5B local via transformers (downloads weights · slow on CPU)",
+}
+_LABEL_TO_BACKEND = {v: k for k, v in BRAIN_LABELS.items()}
+_BACKEND = _CONFIG.llm.backend  # current requested backend (env/YAML seed it)
+
+
+def _build_orchestrator() -> Orchestrator:
+    """Build the orchestrator, honouring the currently selected reasoning brain."""
+    cfg = load_config(CONFIG_PATH)
+    cfg.llm.backend = _BACKEND
+    return Orchestrator(cfg)
+
+
+_ORCH = _build_orchestrator()
+
+
+def _active_brain_md() -> str:
+    """Report the brain actually in use (reflects any graceful fallback to Stub)."""
+    name = getattr(_ORCH.llm, "name", type(_ORCH.llm).__name__)
+    on_stub = "OpenAI" not in name and "Local" not in name
+    note = ""
+    if on_stub and _BACKEND == "auto":
+        note = " · _set OPENAI_API_KEY to auto-upgrade to gpt-4o-mini_"
+    elif on_stub and _BACKEND == "openai":
+        note = " · _OpenAI unavailable (no key/dependency) → offline fallback_"
+    elif on_stub and _BACKEND == "local":
+        note = " · _Qwen unavailable (install torch + transformers) → offline fallback_"
+    return f"**🧠 Active brain:** {name}{note}"
+
+
+def switch_brain(label: str) -> str:
+    """Rebuild the orchestrator on the chosen backend and report what is active."""
+    global _BACKEND
+    _BACKEND = _LABEL_TO_BACKEND.get(label, "auto")
+    _build_and_set_orchestrator()
+    return _active_brain_md()
+
+
+def _build_and_set_orchestrator() -> None:
+    global _ORCH
+    _ORCH = _build_orchestrator()
 
 
 # ---------------------------------------------------------------------------
@@ -101,9 +149,9 @@ def run_task(task: str):
 # Bring-your-own-data ingestion
 # ---------------------------------------------------------------------------
 def _rebuild_orchestrator() -> None:
-    """Rebuild the orchestrator so a fresh vector index / DB is picked up."""
-    global _ORCH
-    _ORCH = Orchestrator(load_config(CONFIG_PATH))
+    """Rebuild the orchestrator so a fresh vector index / DB is picked up
+    (keeping the currently selected reasoning brain)."""
+    _build_and_set_orchestrator()
 
 
 def _kb_status_md() -> str:
@@ -265,6 +313,19 @@ def build_interface() -> gr.Blocks:
         gr.HTML(HERO)
         with gr.Tabs():
             with gr.Tab("▶️ Run"):
+                with gr.Accordion("🧠 Reasoning brain (LLM backend)", open=False):
+                    brain = gr.Dropdown(
+                        choices=list(BRAIN_LABELS.values()),
+                        value=BRAIN_LABELS.get(_BACKEND, BRAIN_LABELS["auto"]),
+                        label="Which brain plans, critiques, and answers",
+                        info=(
+                            "Default 'auto' uses OpenAI (gpt-4o-mini) when OPENAI_API_KEY is "
+                            "set, else the fast offline Stub. Qwen2.5 local gives free-form "
+                            "reasoning but downloads weights and is slow on a free CPU."
+                        ),
+                    )
+                    brain_status = gr.Markdown(_active_brain_md())
+                    brain.change(switch_brain, inputs=brain, outputs=brain_status)
                 task = gr.Textbox(
                     label="Task",
                     placeholder="Ask something that needs documents, the database, or the web…",

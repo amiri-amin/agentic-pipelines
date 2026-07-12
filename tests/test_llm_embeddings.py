@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from agentic.embeddings import HashingEmbeddings
-from agentic.llm import StubLLM, get_llm
+from agentic.llm import StubLLM, get_llm, resolve_backend
 
 
 def _planner_prompt(task, tools="vector_retrieve\nsql_query\nweb_search\nimage_qa"):
@@ -56,6 +56,34 @@ def test_get_llm_falls_back_to_stub_for_unknown_backend():
             backend = "does-not-exist"
             openai_model = "x"
             local_llm_id = "y"
+            temperature = 0.0
+
+    assert isinstance(get_llm(C), StubLLM)
+
+
+def test_resolve_backend_auto_without_key_is_stub(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert resolve_backend("auto") == "stub"
+
+
+def test_resolve_backend_auto_with_key_is_openai(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    assert resolve_backend("auto") == "openai"
+
+
+def test_resolve_backend_passthrough():
+    assert resolve_backend("stub") == "stub"
+    assert resolve_backend("local") == "local"
+
+
+def test_get_llm_auto_offline_is_stub(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    class C:
+        class llm:
+            backend = "auto"
+            openai_model = "gpt-4o-mini"
+            local_llm_id = "Qwen/Qwen2.5-1.5B-Instruct"
             temperature = 0.0
 
     assert isinstance(get_llm(C), StubLLM)

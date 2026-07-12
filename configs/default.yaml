@@ -1,6 +1,10 @@
 # Default configuration for the agentic pipeline. Env vars override these.
 llm:
-  backend: stub            # stub | openai | local
+  # auto  -> OpenAI (gpt-4o-mini) if OPENAI_API_KEY is set, else the offline StubLLM
+  # stub  -> deterministic offline brain (no key, no downloads)
+  # openai-> gpt-4o-mini (needs OPENAI_API_KEY)
+  # local -> Qwen2.5 via transformers (downloads weights; CPU/GPU where you have compute)
+  backend: auto            # auto | stub | openai | local
   temperature: 0.1
   openai_model: gpt-4o-mini
   local_llm_id: Qwen/Qwen2.5-1.5B-Instruct
